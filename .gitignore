@@ -1,0 +1,21 @@
+# Local runtime data, database & private credentials
+data/
+.env
+*.db
+*.log
+
+# Build artifacts & unpacked executables
+build/
+dist/
+JARVIS.spec
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db

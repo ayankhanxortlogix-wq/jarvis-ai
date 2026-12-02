@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#00e5ff">
+  <title>JARVIS — Personal AI Desktop App</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/assets/jarvis-icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/jarvis-icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- =====================================================================
+       PHASE 2: SECURE LOGIN SCREEN (NO HARDCODED PASSWORDS IN FRONTEND)
+       ===================================================================== -->
+  <section id="login-screen" class="login-screen" aria-label="JARVIS Authentication">
+    <div class="hud-bg-grid" aria-hidden="true"></div>
+    <div class="login-card hud-featured">
+      <span class="hud-corner tl" aria-hidden="true"></span>
+      <span class="hud-corner tr" aria-hidden="true"></span>
+      <span class="hud-corner bl" aria-hidden="true"></span>
+      <span class="hud-corner br" aria-hidden="true"></span>
+      <div class="login-orb" aria-hidden="true">
+        <span class="orb-ring orb-ring-outer"></span>
+        <span class="orb-ring orb-ring-inner"></span>
+        <span class="orb-core">J</span>
+      </div>
+      <p class="mono-tag">MARK VII STARK-PROTOCOL // BIOMETRIC &amp; KEY ACCESS</p>
+      <h1 class="login-title">J.A.R.V.I.S</h1>
+      <p class="login-subtitle">Operator: <strong id="login-operator-name">Ayan Khan</strong> &middot; Secure AI Desktop App</p>
+
+      <!-- Step 1 (First Install): Operator Registration -> Notifies Creator -->
+      <div id="onboarding-panel" hidden>
+        <p class="status-note" style="margin-bottom: 12px;">
+          First-time installation setup: enter your Name &amp; Email to activate your J.A.R.V.I.S. App.
+        </p>
+        <form id="onboard-form" class="login-form" autocomplete="on">
+          <div class="field-group">
+            <label for="onboard-name" class="field-label">Your Full Name</label>
+            <input id="onboard-name" name="name" type="text" class="hud-input" placeholder="Enter your name" minlength="2" required>
+          </div>
+          <div class="field-group">
+            <label for="onboard-email" class="field-label">Your Email Address</label>
+            <input id="onboard-email" name="email" type="email" class="hud-input" placeholder="you@example.com" required>
+          </div>
+          <div id="onboard-error" class="alert-error" role="alert" hidden></div>
+          <div id="onboard-success" class="alert-success" hidden></div>
+          <button type="submit" class="btn-cyan btn-full" id="onboard-submit-btn">Activate J.A.R.V.I.S. App</button>
+        </form>
+        <div class="row-actions" style="justify-content: center; margin-top: 10px;">
+          <button type="button" class="link-btn" id="skip-to-login-btn">Already activated? Sign In</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Secure Unlock -->
+      <div id="auth-panel">
+        <form id="login-form" class="login-form" autocomplete="off">
+          <div class="field-group">
+            <label for="login-id" class="field-label">Login Identifier</label>
+            <input id="login-id" name="login_id" type="text" class="hud-input" value="Jarvis" placeholder="Jarvis" required>
+          </div>
+
+          <div class="field-group">
+            <label for="login-password" class="field-label">Password</label>
+            <input id="login-password" name="password" type="password" class="hud-input" placeholder="Enter your password" required>
+          </div>
+
+          <div id="login-error" class="alert-error" role="alert" hidden></div>
+
+          <button type="submit" class="btn-cyan btn-full" id="login-submit-btn">Unlock JARVIS</button>
+        </form>
+
+        <div class="login-divider"><span>OR OS AUTHENTICATION</span></div>
+
+        <button type="button" class="btn-outline btn-full" id="windows-hello-btn">
+          Unlock with Windows Hello / OS Credentials
+        </button>
+        <div class="row-actions" style="justify-content: center; margin-top: 10px;">
+          <button type="button" class="link-btn" id="open-onboard-btn">Register Name &amp; Email</button>
+        </div>
+      </div>
+
+      <p class="login-footnote">
+        Built by Ayan Khan &middot; Salted PBKDF2 security &amp; universal AI knowledge engine.
+      </p>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       PHASE 3: MAIN JARVIS FUTURISTIC DESKTOP DASHBOARD
+       ===================================================================== -->
+  <div id="app-shell" class="app-shell" hidden>
+    <div class="hud-bg-grid" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation (All 12 Modules) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-pulse" aria-hidden="true"></div>
+        <div>
+          <div class="brand-title">J.A.R.V.I.S</div>
+          <div class="brand-sub" id="sidebar-operator">Ayan Khan</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="JARVIS Modules">
+        <span class="nav-section-label">CORE</span>
+        <button type="button" class="nav-item is-active" data-view="dashboard">Voice &amp; Overview</button>
+        <button type="button" class="nav-item" data-view="chat">Chat Assistant</button>
+        <button type="button" class="nav-item" data-view="pc-control">PC Control</button>
+        <button type="button" class="nav-item" data-view="files">File Manager</button>
+
+        <span class="nav-section-label">COMMUNICATION</span>
+        <button type="button" class="nav-item" data-view="messaging">Messaging</button>
+        <button type="button" class="nav-item" data-view="email">Email</button>
+        <button type="button" class="nav-item" data-view="browser">Browser Assistant</button>
+        <button type="button" class="nav-item" data-view="tasks">Task Manager</button>
+
+        <span class="nav-section-label">SYSTEM</span>
+        <button type="button" class="nav-item" data-view="notifications">Notifications <span id="notif-badge" class="nav-badge" hidden>0</span></button>
+        <button type="button" class="nav-item" data-view="monitor">System Monitoring</button>
+        <button type="button" class="nav-item" data-view="settings">Settings</button>
+        <button type="button" class="nav-item" data-view="security">Security &amp; Permissions</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="btn-danger btn-sm btn-full" id="lock-pc-quick">Lock Windows PC</button>
+        <button type="button" class="btn-outline btn-sm btn-full" id="logout-btn">Sign Out</button>
+        <button type="button" class="btn-outline btn-sm btn-full" id="stop-server-btn">Stop JARVIS Server</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <!-- Top HUD Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-nav-btn" id="mobile-nav-btn" aria-label="Toggle module menu">&#9776;</button>
+          <span class="status-pill"><span class="dot-online"></span> <span id="top-status-text">JARVIS CORE ONLINE</span></span>
+          <span class="mono-tag hud-pill-tag" id="voice-state-pill">VOICE: IDLE</span>
+        </div>
+        <div class="topbar-right">
+          <button type="button" class="chip-btn install-app-btn" id="install-app-btn" hidden>Install App</button>
+          <button type="button" class="chip-btn sfx-toggle" id="sfx-toggle-btn" title="Toggle JARVIS HUD Sound Effects">HUD SFX: ON</button>
+          <span class="mono-tag hud-pill-tag" id="top-operator-tag">OPERATOR: AYAN KHAN</span>
+          <div class="top-clock" id="top-clock">--:--:--</div>
+        </div>
+      </header>
+
+      <main class="views-container">
+        <!-- 1. DASHBOARD OVERVIEW + VOICE VISUALIZER -->
+        <section class="view-panel is-active" id="view-dashboard">
+          <!-- Top Balanced Cockpit Row -->
+          <div class="dashboard-hero-grid">
+            <div class="hud-card visualizer-card hud-featured">
+              <span class="hud-corner tl" aria-hidden="true"></span>
+              <span class="hud-corner tr" aria-hidden="true"></span>
+              <span class="hud-corner bl" aria-hidden="true"></span>
+              <span class="hud-corner br" aria-hidden="true"></span>
+              <div class="card-head">
+                <div>
+                  <span class="mono-tag">NEURAL ACOUSTIC CORE // "HEY JARVIS"</span>
+                  <h2>Voice Interface</h2>
+                </div>
+                <span class="state-chip" id="voice-state-chip">IDLE</span>
+              </div>
+
+              <div class="visualizer-stage">
+                <div class="visualizer-ambient" aria-hidden="true"></div>
+                <canvas id="voice-canvas" width="380" height="380" aria-label="JARVIS animated voice visualizer"></canvas>
+              </div>
+
+              <div class="hud-telemetry-strip" aria-label="Acoustic Core Readout">
+                <span>BANDWIDTH <strong id="hud-freq-readout">44.1 kHz</strong></span>
+                <span>INPUT GAIN <strong id="hud-gain-readout">0.0 dB</strong></span>
+                <span>NEURAL CORE <strong id="hud-core-readout">NOMINAL</strong></span>
+              </div>
+
+              <div class="voice-controls">
+                <button type="button" class="btn-cyan" id="ptt-btn">Push-to-Talk</button>
+                <button type="button" class="btn-outline" id="wake-toggle-btn">Enable "Hey Jarvis"</button>
+                <button type="button" class="btn-outline" id="mic-mute-btn">Mute Mic</button>
+                <button type="button" class="btn-danger" id="interrupt-speech-btn">Stop Speaking</button>
+              </div>
+
+              <div class="transcription-box">
+                <span class="mono-tag">VOICE STATUS</span>
+                <p id="live-transcript">Ready. Say "Hey Jarvis", press Push-to-Talk, or use the live console.</p>
+              </div>
+            </div>
+
+            <div class="hud-card dash-chat-card hud-featured">
+              <span class="hud-corner tl" aria-hidden="true"></span>
+              <span class="hud-corner tr" aria-hidden="true"></span>
+              <span class="hud-corner bl" aria-hidden="true"></span>
+              <span class="hud-corner br" aria-hidden="true"></span>
+              <div class="card-head">
+                <div>
+                  <span class="mono-tag">LIVE CONVERSATION // REAL-TIME COMMANDS</span>
+                  <h2>JARVIS Console</h2>
+                </div>
+                <button type="button" class="btn-outline btn-sm" id="dash-clear-chat-btn">Clear</button>
+              </div>
+
+              <div id="dash-chat-messages" class="chat-messages dash-chat-feed"></div>
+
+              <form id="quick-command-form" class="command-bar">
+                <input id="quick-command-input" type="text" class="hud-input" placeholder="Message JARVIS or give a command (English / Roman Urdu)...">
+                <button type="submit" class="btn-cyan">Send</button>
+              </form>
+
+              <div class="chip-row">
+                <button type="button" class="chip-btn dash-chip" data-prompt="Who built you?">Who built you?</button>
+                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, what time is it?">What time is it?</button>
+                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, open Chrome">Open Chrome</button>
+                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, search for my project files">Search files</button>
+                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, draft a message for my manager">Draft message</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom 3-Column Utility Row -->
+          <div class="dashboard-bottom-grid">
+            <div class="hud-card command-center-card">
+              <div class="card-head">
+                <div>
+                  <span class="mono-tag">COMMAND CENTER</span>
+                  <h3 id="dash-greeting">Welcome back, Ayan</h3>
+                </div>
+                <span class="mono-tag hud-pill-tag">ACTIVE</span>
+              </div>
+              <div class="hero-clock-display" id="dash-hero-clock">--:--</div>
+              <p id="dash-date" class="status-note" style="margin-top: 4px;">--</p>
+              <div class="quick-matrix">
+                <button type="button" class="matrix-btn" data-nav="chat">AI Chat</button>
+                <button type="button" class="matrix-btn" data-nav="pc-control">PC Control</button>
+                <button type="button" class="matrix-btn" data-nav="files">File Manager</button>
+                <button type="button" class="matrix-btn" data-nav="messaging">Messaging</button>
+              </div>
+            </div>
+
+            <div class="hud-card">
+              <div class="card-head">
+                <div>
+                  <span class="mono-tag">INTEGRATIONS</span>
+                  <h3>Connected Services</h3>
+                </div>
+                <button type="button" class="btn-outline btn-sm" id="dash-configure-btn">Configure</button>
+              </div>
+              <ul class="service-list" id="connected-services-list"></ul>
+            </div>
+
+            <div class="hud-card">
+              <div class="card-head">
+                <div>
+                  <span class="mono-tag">AUDIT TRAIL</span>
+                  <h3>Recent Activities</h3>
+                </div>
+              </div>
+              <ul class="activity-list" id="recent-activities-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. CHAT ASSISTANT -->
+        <section class="view-panel" id="view-chat">
+          <div class="hud-card chat-layout">
+            <div class="card-head">
+              <div>
+                <span class="mono-tag">AI BRAIN // CONTEXTUAL ENGLISH &amp; ROMAN URDU</span>
+                <h2>JARVIS Conversation Console</h2>
+              </div>
+              <div class="row-actions">
+                <label class="toggle-inline"><input type="checkbox" id="chat-speak-toggle" checked> Speak Replies</label>
+                <button type="button" class="btn-outline btn-sm" id="clear-chat-btn">Clear History</button>
+              </div>
+            </div>
+
+            <div class="chip-row">
+              <button type="button" class="chip-btn" data-prompt="Who built you?">Who built you?</button>
+              <button type="button" class="chip-btn" data-prompt="Hey Jarvis, what time is it?">What time is it?</button>
+              <button type="button" class="chip-btn" data-prompt="Hey Jarvis, open Chrome">Open Chrome</button>
+              <button type="button" class="chip-btn" data-prompt="Hey Jarvis, search for my project files">Search project files</button>
+              <button type="button" class="chip-btn" data-prompt="Hey Jarvis, draft a message for my manager">Draft message for manager</button>
+              <button type="button" class="chip-btn" data-prompt="System status batao">System status (Roman Urdu)</button>
+            </div>
+
+            <div id="chat-messages" class="chat-messages"></div>
+
+            <form id="chat-form" class="command-bar">
+              <input id="chat-input" type="text" class="hud-input" placeholder="Ask a question, request coding help, summarize text, or issue a PC command...">
+              <button type="submit" class="btn-cyan">Send</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- 3. PC CONTROL -->
+        <section class="view-panel" id="view-pc-control">
+          <div class="two-col-grid">
+            <div class="hud-card">
+              <span class="mono-tag">WINDOWS API BRIDGE</span>
+              <h2>Application &amp; Window Control</h2>
+              <div class="field-group">
+                <label for="app-target-input" class="field-label">Open / Close Application</label>
+                <div class="command-bar">
+                  <input id="app-target-input" type="text" class="hud-input" placeholder="chrome, edge, notepad, calc, vscode, explorer...">
+                  <button type="button" class="btn-cyan" id="open-app-btn">Open</button>
+                  <button type="button" class="btn-outline" id="close-app-btn">Close</button>
+                </div>
+              </div>
+
+              <div class="quick-app-grid">
+                <button type="button" class="btn-outline btn-sm quick-app" data-app="chrome">Chrome</button>
+                <button type="button" class="btn-outline btn-sm quick-app" data-app="edge">Edge</button>
+                <button type="button" class="btn-outline btn-sm quick-app" data-app="notepad">Notepad</button>
+                <button type="button" class="btn-outline btn-sm quick-app" data-app="calculator">Calculator</button>
+                <button type="button" class="btn-outline btn-sm quick-app" data-app="explorer">File Explorer</button>
+                <button type="button" class="btn-outline btn-sm quick-app" data-app="vscode">VS Code</button>
+              </div>
+
+              <div class="sub-block">
+                <div class="card-head">
+                  <h3>Active Windows Switcher</h3>
+                  <button type="button" class="btn-outline btn-sm" id="refresh-windows-btn">Refresh</button>
+                </div>
+                <ul id="windows-list" class="list-stack"></ul>
+              </div>
+            </div>
+
+            <div class="hud-card">
+              <span class="mono-tag">AUDIO, CAPTURE &amp; POWER</span>
+              <h2>System Controls</h2>
+              <div class="row-actions">
+                <button type="button" class="btn-outline" id="vol-down-btn">Volume -</button>
+                <button type="button" class="btn-outline" id="vol-mute-btn">Mute / Unmute</button>
+                <button type="button" class="btn-outline" id="vol-up-btn">Volume +</button>
+              </div>
+
+              <div class="sub-block">
+                <button type="button" class="btn-cyan" id="take-screenshot-btn">Capture Screenshot (Requires Permission)</button>
+                <p id="pc-control-status" class="status-note"></p>
+                <img id="screenshot-preview" class="screenshot-preview" alt="Captured desktop screenshot" hidden>
+              </div>
+
+              <div class="sub-block power-zone">
+                <span class="mono-tag">POWER &amp; LOCK CONTROLS</span>
+                <div class="row-actions">
+                  <button type="button" class="btn-outline" id="pc-lock-btn">Lock Windows Now</button>
+                  <button type="button" class="btn-danger" id="pc-restart-btn">Restart PC</button>
+                  <button type="button" class="btn-danger" id="pc-shutdown-btn">Shut Down PC</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. FILE MANAGER -->
+        <section class="view-panel" id="view-files">
+          <div class="hud-card">
+            <div class="card-head">
+              <div>
+                <span class="mono-tag">SCOPED SAFE ACCESS</span>
+                <h2>Local File Manager &amp; Document Summarizer</h2>
+              </div>
+              <div id="file-roots-bar" class="row-actions"></div>
+            </div>
+
+            <form id="file-search-form" class="command-bar">
+              <input id="file-search-input" type="text" class="hud-input" placeholder="Search files across Desktop, Documents, Downloads, Pictures...">
+              <button type="submit" class="btn-cyan">Search Files</button>
+            </form>
+
+            <div class="file-path-bar">
+              <button type="button" class="btn-outline btn-sm" id="file-up-btn">Up</button>
+              <code id="file-current-path" class="mono-path">--</code>
+            </div>
+
+            <div id="file-summary-box" class="summary-box" hidden></div>
+            <ul id="file-list" class="list-stack"></ul>
+          </div>
+        </section>
+
+        <!-- 5. MESSAGING -->
+        <section class="view-panel" id="view-messaging">
+          <div class="two-col-grid">
+            <div class="hud-card">
+              <div class="card-head">
+                <div>
+                  <span class="mono-tag">APPROVAL-GATED DISPATCH</span>
+                  <h2>Draft &amp; Edit Messages</h2>
+                </div>
+                <span id="msg-service-badge" class="mono-tag">LOCAL DRAFTS</span>
+              </div>
+              <form id="draft-form" class="stack-form">
+                <input type="hidden" id="draft-id">
+                <div class="field-group">
+                  <label for="draft-channel" class="field-label">Channel</label>
+                  <select id="draft-channel" class="hud-input">
+                    <option value="message">Direct Message / Webhook</option>
+                    <option value="whatsapp">WhatsApp Bridge</option>
+                    <option value="email">Email (SMTP)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="draft-recipient" class="field-label">Recipient</label>
+                  <input id="draft-recipient" type="text" class="hud-input" placeholder="Manager or recipient@example.com" required>
+                </div>
+                <div class="field-group">
+                  <label for="draft-subject" class="field-label">Subject</label>
+                  <input id="draft-subject" type="text" class="hud-input" placeholder="Subject line">
+                </div>
+                <div class="field-group">
+                  <label for="draft-body" class="field-label">Message Body</label>
+                  <textarea id="draft-body" rows="4" class="hud-input" placeholder="Write or review draft before approving..." required></textarea>
+                </div>
+                <button type="submit" class="btn-cyan">Save Draft</button>
+              </form>
+              <p id="msg-status-note" class="status-note"></p>
+            </div>
+
+            <div class="hud-card">
+              <div class="card-head">
+                <h3>Conversations &amp; Draft Queue</h3>
+                <input id="msg-search-input" type="search" class="hud-input compact-input" placeholder="Search conversations...">
+              </div>
+              <ul id="messages-list" class="list-stack"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. EMAIL -->
+        <section class="view-panel" id="view-email">
+          <div class="hud-card">
+            <div class="card-head">
+              <div>
+                <span class="mono-tag">SMTP / IMAP BRIDGE</span>
+                <h2>Email Assistant</h2>
+              </div>
+              <button type="button" class="btn-cyan btn-sm" id="sync-email-btn">Sync IMAP Inbox</button>
+            </div>
+            <p id="email-status-note" class="status-note">Emails require explicit approval before sending. Configure SMTP/IMAP in .env for live mail sync.</p>
+            <ul id="email-list" class="list-stack"></ul>
+          </div>
+        </section>
+
+        <!-- 7. BROWSER ASSISTANT -->
+        <section class="view-panel" id="view-browser">
+          <div class="hud-card">
+            <span class="mono-tag">WEB NAVIGATION</span>
+            <h2>Browser Assistant</h2>
+            <form id="browser-open-form" class="command-bar">
+              <input id="browser-url-input" type="text" class="hud-input" placeholder="Enter website URL (e.g. github.com, gmail.com)...">
+              <button type="submit" class="btn-cyan">Open Site</button>
+            </form>
+            <form id="browser-search-form" class="command-bar">
+              <input id="browser-search-input" type="text" class="hud-input" placeholder="Search query...">
+              <select id="browser-engine" class="hud-input compact-input">
+                <option value="google">Google</option>
+                <option value="youtube">YouTube</option>
+                <option value="github">GitHub</option>
+              </select>
+              <button type="submit" class="btn-outline">Search Web</button>
+            </form>
+            <p id="browser-status" class="status-note"></p>
+          </div>
+        </section>
+
+        <!-- 8. TASK MANAGER -->
+        <section class="view-panel" id="view-tasks">
+          <div class="hud-card">
+            <span class="mono-tag">PRODUCTIVITY</span>
+            <h2>Task Manager</h2>
+            <form id="task-form" class="command-bar">
+              <input id="task-title-input" type="text" class="hud-input" placeholder="Add a new task..." required>
+              <select id="task-priority-input" class="hud-input compact-input">
+                <option value="high">High</option>
+                <option value="medium" selected>Medium</option>
+                <option value="low">Low</option>
+              </select>
+              <button type="submit" class="btn-cyan">Add Task</button>
+            </form>
+            <ul id="tasks-list" class="list-stack"></ul>
+          </div>
+        </section>
+
+        <!-- 9. NOTIFICATIONS -->
+        <section class="view-panel" id="view-notifications">
+          <div class="hud-card">
+            <div class="card-head">
+              <div>
+                <span class="mono-tag">ALERTS CENTER</span>
+                <h2>Notifications</h2>
+              </div>
+              <div class="row-actions">
+                <button type="button" class="btn-outline btn-sm" id="test-notif-btn">Send Test Alert</button>
+                <button type="button" class="btn-cyan btn-sm" id="read-all-notif-btn">Mark All Read</button>
+              </div>
+            </div>
+            <ul id="notifications-list" class="list-stack"></ul>
+          </div>
+        </section>
+
+        <!-- 10. SYSTEM MONITORING -->
+        <section class="view-panel" id="view-monitor">
+          <div class="hud-card">
+            <div class="card-head">
+              <div>
+                <span class="mono-tag">LIVE HARDWARE TELEMETRY</span>
+                <h2>System Monitoring</h2>
+              </div>
+              <span id="mon-host" class="mono-tag">--</span>
+            </div>
+            <div class="stats-grid" id="monitor-stats-grid"></div>
+            <h3 class="sub-heading">Top Memory Processes</h3>
+            <div class="table-wrap">
+              <table class="hud-table">
+                <thead><tr><th>PID</th><th>Process</th><th>Memory %</th></tr></thead>
+                <tbody id="processes-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. SETTINGS -->
+        <section class="view-panel" id="view-settings">
+          <div class="hud-card">
+            <span class="mono-tag">CONFIGURATION</span>
+            <h2>AI, Voice &amp; Startup Settings</h2>
+            <form id="settings-form" class="stack-form">
+              <div class="two-col-grid">
+                <div class="field-group">
+                  <label for="set-ai-provider" class="field-label">AI Provider (API keys stay in .env)</label>
+                  <select id="set-ai-provider" class="hud-input">
+                    <option value="smart_cloud">Smart Cloud AI (Universal Q&amp;A — Default)</option>
+                    <option value="openai">OpenAI (JARVIS_OPENAI_API_KEY)</option>
+                    <option value="gemini">Google Gemini (JARVIS_GEMINI_API_KEY)</option>
+                    <option value="groq">Groq Fast LLM (JARVIS_GROQ_API_KEY)</option>
+                    <option value="ollama">Local Ollama (127.0.0.1:11434)</option>
+                    <option value="local_fallback">Offline Local Mode Only</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="set-ai-model" class="field-label">AI Model Name</label>
+                  <input id="set-ai-model" type="text" class="hud-input" value="gpt-4o-mini">
+                </div>
+                <div class="field-group">
+                  <label for="set-tts-voice" class="field-label">Windows TTS Voice</label>
+                  <select id="set-tts-voice" class="hud-input"></select>
+                </div>
+                <div class="field-group">
+                  <label for="set-tts-rate" class="field-label">Speech Rate (-5 to +5)</label>
+                  <input id="set-tts-rate" type="number" min="-5" max="5" class="hud-input" value="1">
+                </div>
+              </div>
+
+              <label class="toggle-row"><input type="checkbox" id="set-tts-enabled"> Enable Text-to-Speech Replies</label>
+              <label class="toggle-row"><input type="checkbox" id="set-autostart"> Start JARVIS Automatically with Windows (HKCU Startup)</label>
+
+              <button type="submit" class="btn-cyan">Save Settings</button>
+              <p id="settings-status" class="status-note"></p>
+            </form>
+          </div>
+
+          <div class="hud-card" style="margin-top: 18px;">
+            <span class="mono-tag">BACKEND CREDENTIALS (.ENV)</span>
+            <h2>Configure OpenAI, Gemini &amp; Email APIs</h2>
+            <p class="status-note" style="margin-bottom: 14px;">
+              Paste your own API keys or Gmail App Password below. Keys are stored strictly in your backend <code>.env</code> file and are never sent back to the browser.
+            </p>
+            <form id="secrets-form" class="stack-form" autocomplete="off">
+              <div class="two-col-grid">
+                <div class="field-group">
+                  <label for="sec-openai-key" class="field-label">OpenAI API Key</label>
+                  <input id="sec-openai-key" type="password" class="hud-input" placeholder="sk-... (leave blank to keep existing)">
+                </div>
+                <div class="field-group">
+                  <label for="sec-gemini-key" class="field-label">Google Gemini API Key</label>
+                  <input id="sec-gemini-key" type="password" class="hud-input" placeholder="AIza... (leave blank to keep existing)">
+                </div>
+                <div class="field-group">
+                  <label for="sec-smtp-user" class="field-label">Email Address (SMTP/IMAP User)</label>
+                  <input id="sec-smtp-user" type="email" class="hud-input" placeholder="you@gmail.com">
+                </div>
+                <div class="field-group">
+                  <label for="sec-smtp-pass" class="field-label">Email App Password</label>
+                  <input id="sec-smtp-pass" type="password" class="hud-input" placeholder="16-char Google App Password">
+                </div>
+                <div class="field-group">
+                  <label for="sec-smtp-host" class="field-label">SMTP Host (default: smtp.gmail.com)</label>
+                  <input id="sec-smtp-host" type="text" class="hud-input" placeholder="smtp.gmail.com">
+                </div>
+                <div class="field-group">
+                  <label for="sec-imap-host" class="field-label">IMAP Host (default: imap.gmail.com)</label>
+                  <input id="sec-imap-host" type="text" class="hud-input" placeholder="imap.gmail.com">
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="sec-webhook-url" class="field-label">Messaging Webhook URL (Optional)</label>
+                <input id="sec-webhook-url" type="url" class="hud-input" placeholder="https://...">
+              </div>
+              <button type="submit" class="btn-cyan">Save API &amp; Email Keys</button>
+              <p id="secrets-status" class="status-note"></p>
+            </form>
+          </div>
+        </section>
+
+        <!-- 12. SECURITY & PERMISSIONS -->
+        <section class="view-panel" id="view-security">
+          <div class="two-col-grid">
+            <div class="hud-card">
+              <span class="mono-tag">CREDENTIAL MANAGEMENT</span>
+              <h2>Change Password &amp; OS Auth</h2>
+              <form id="change-password-form" class="stack-form">
+                <div class="field-group">
+                  <label for="cur-pass" class="field-label">Current Password</label>
+                  <input id="cur-pass" type="password" class="hud-input" required>
+                </div>
+                <div class="field-group">
+                  <label for="new-pass" class="field-label">New Password (min 4 chars)</label>
+                  <input id="new-pass" type="password" class="hud-input" minlength="4" required>
+                </div>
+                <button type="submit" class="btn-cyan">Update Password Hash</button>
+                <p id="sec-pass-status" class="status-note"></p>
+              </form>
+              <div class="sub-block">
+                <button type="button" class="btn-outline" id="reverify-os-btn">Run Windows Hello / OS Verification</button>
+              </div>
+            </div>
+
+            <div class="hud-card">
+              <span class="mono-tag">ACCESS CONTROL</span>
+              <h2>Module Permissions</h2>
+              <div class="stack-form">
+                <label class="toggle-row"><input type="checkbox" id="perm-windows"> Allow Windows PC Control</label>
+                <label class="toggle-row"><input type="checkbox" id="perm-files"> Allow Approved Folder File Access</label>
+                <label class="toggle-row"><input type="checkbox" id="perm-screenshots"> Allow Desktop Screenshots</label>
+                <label class="toggle-row"><input type="checkbox" id="perm-msg-read"> Allow Reading Connected Messages</label>
+                <label class="toggle-row"><input type="checkbox" id="perm-send-approval" checked disabled> Always Require Explicit Approval Before Sending</label>
+                <label class="toggle-row"><input type="checkbox" id="perm-power-confirm" checked disabled> Always Confirm Restart &amp; Shutdown</label>
+                <button type="button" class="btn-cyan" id="save-perms-btn">Save Permissions</button>
+                <p id="perm-status" class="status-note"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Shutdown / Restart -->
+  <div id="confirm-modal" class="hud-modal-backdrop" hidden>
+    <div class="hud-modal">
+      <span class="mono-tag">CONFIRMATION REQUIRED</span>
+      <h3 id="confirm-modal-title">Are you sure?</h3>
+      <p id="confirm-modal-desc" class="status-note"></p>
+      <div class="row-actions">
+        <button type="button" class="btn-outline" id="confirm-cancel-btn">Cancel</button>
+        <button type="button" class="btn-danger" id="confirm-accept-btn">Confirm Action</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
