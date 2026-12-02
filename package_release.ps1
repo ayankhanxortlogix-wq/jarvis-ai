@@ -1,20 +1,24 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $ProjectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $ProjectDir
-$DistDir = Join-Path $ProjectDir "dist\JARVIS"
-
-if (-not (Test-Path (Join-Path $DistDir "JARVIS.exe"))) {
-    Write-Error "dist\JARVIS\JARVIS.exe not found. Run .\build_windows.ps1 first."
-    exit 1
-}
+$OneFileExe = Join-Path $ProjectDir "dist\JARVIS.exe"
+$OneDirExe = Join-Path $ProjectDir "dist\JARVIS\JARVIS.exe"
 
 $StagingDir = Join-Path $ProjectDir "build\release_pkg"
 if (Test-Path $StagingDir) {
     Remove-Item -Path $StagingDir -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $StagingDir "JARVIS") | Out-Null
-Copy-Item -Path "$DistDir\*" -Destination (Join-Path $StagingDir "JARVIS") -Recurse -Force
+
+if (Test-Path $OneFileExe) {
+    Copy-Item -Path $OneFileExe -Destination (Join-Path $StagingDir "JARVIS\JARVIS.exe") -Force
+} elseif (Test-Path $OneDirExe) {
+    Copy-Item -Path (Join-Path $ProjectDir "dist\JARVIS\*") -Destination (Join-Path $StagingDir "JARVIS") -Recurse -Force
+} else {
+    Write-Error "dist\JARVIS.exe not found. Run .\build_windows.ps1 first."
+    exit 1
+}
 
 # 1-click portable runner
 $RunBat = @"
@@ -31,7 +35,7 @@ set "INSTALL_DIR=%LOCALAPPDATA%\JARVIS"
 echo Installing J.A.R.V.I.S. AI Desktop App to "%INSTALL_DIR%"...
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 xcopy "%~dp0JARVIS\*" "%INSTALL_DIR%\" /E /Y /Q >nul
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws=New-Object -ComObject WScript.Shell; $exe='%LOCALAPPDATA%\JARVIS\JARVIS.exe'; $ico='%LOCALAPPDATA%\JARVIS\_internal\frontend\assets\jarvis-icon.ico'; foreach($p in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'JARVIS.lnk'),(Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\JARVIS.lnk'))){ try{$s=$ws.CreateShortcut($p);$s.TargetPath=$exe;$s.WorkingDirectory='%LOCALAPPDATA%\JARVIS';if(Test-Path $ico){$s.IconLocation=$ico+',0'};$s.Save()}catch{} }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws=New-Object -ComObject WScript.Shell; $exe='%LOCALAPPDATA%\JARVIS\JARVIS.exe'; foreach($p in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'JARVIS.lnk'),(Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\JARVIS.lnk'))){ try{$s=$ws.CreateShortcut($p);$s.TargetPath=$exe;$s.WorkingDirectory='%LOCALAPPDATA%\JARVIS';$s.IconLocation=$exe+',0';$s.Save()}catch{} }"
 echo Done! Launching J.A.R.V.I.S...
 start "" "%INSTALL_DIR%\JARVIS.exe"
 "@
@@ -42,11 +46,11 @@ $ReadmeTxt = @"
 J.A.R.V.I.S. — Personal AI Desktop App
 Built by Ayan Khan (GoHighLevel Expert & Front-End Developer)
 
-HOW TO USE (NO PYTHON NEEDED):
+HOW TO USE (NO PYTHON & NO PASSWORD NEEDED FOR CLIENTS):
 1. Extract all files from this ZIP folder.
-2. Double-click "Install_JARVIS.bat" to install with Desktop & Start Menu shortcuts (or double-click "Run_JARVIS.bat" to run directly).
-3. On first launch, enter your Name & Email to activate the app.
-4. Unlock with Login ID: Jarvis and default PIN: 0310 (or click Unlock with Windows Hello). You can change your password anytime in Security & Permissions.
+2. Double-click "Install_JARVIS.bat" (or "Run_JARVIS.bat").
+3. Enter your Name & Email to activate — no password is required!
+4. Ask J.A.R.V.I.S. any question via Voice or Chat (optional OpenAI/Gemini/Groq API Key can be added inside API Key tab if desired).
 "@
 Set-Content -Path (Join-Path $StagingDir "README.txt") -Value $ReadmeTxt -Encoding UTF8
 

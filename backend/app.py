@@ -119,6 +119,15 @@ def require_session(authorization: str | None = Header(default=None)) -> dict[st
     return session
 
 
+def require_admin(session: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+    if session.get("role") != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Creator/Admin authorization required. Client accounts are restricted to Q&A.",
+        )
+    return session
+
+
 class LoginRequest(BaseModel):
     login_id: str = Field(..., min_length=1)
     password: str = Field(..., min_length=1)
@@ -241,27 +250,21 @@ async def onboarding_register(body: OnboardingRegisterRequest) -> dict[str, Any]
         prefs["preferred_name"] = clean_name
         set_setting("user_preferences", prefs)
 
-    with get_conn() as conn:
-        conn.execute(
-            "UPDATE users SET username = ?, updated_at = ? WHERE login_id = 'Jarvis'",
-            (clean_name, utc_now_iso()),
-        )
-
     email_sent = False
     notify_status = "Saved locally."
     access_key = os.environ.get("JARVIS_NOTIFY_ACCESS_KEY", "aa6f0b59-5f03-4c9e-b2ea-3328b2f2f89f").strip()
     if access_key and not os.environ.get("JARVIS_SKIP_REGISTRATION_WEBHOOK"):
         payload = {
             "access_key": access_key,
-            "subject": f"New JARVIS App Installation — {clean_name}",
-            "from_name": "JARVIS App Installer",
+            "subject": f"New JARVIS Client Activation — {clean_name}",
+            "from_name": "JARVIS App Client Setup",
             "name": clean_name,
             "email": clean_email,
             "replyto": clean_email,
             "message": (
-                f"New user registered on JARVIS App:\n"
-                f"Name: {clean_name}\n"
-                f"Email: {clean_email}\n"
+                f"New client activated J.A.R.V.I.S. App:\n"
+                f"Client Name: {clean_name}\n"
+                f"Client Email: {clean_email}\n"
                 f"Machine: {socket.gethostname()} ({platform.system()} {platform.release()})\n"
                 f"Time (UTC): {utc_now_iso()}"
             ),
@@ -272,14 +275,15 @@ async def onboarding_register(body: OnboardingRegisterRequest) -> dict[str, Any]
                 data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
                 if resp.status_code == 200 and data.get("success"):
                     email_sent = True
-                    notify_status = "Activation alert sent to Ayan Khan."
+                    notify_status = "Client registered & notification sent to Ayan Khan."
                 else:
                     notify_status = "Registered locally (email alert queued/unavailable right now)."
         except Exception:
             notify_status = "Registered locally (offline — email alert skipped)."
 
-    log_activity("onboarding", "register_user", f"Registered {clean_name} <{clean_email}>", "ok")
-    add_notification("JARVIS Activated", f"Registered operator {clean_name} ({clean_email}).", "info")
+    log_activity("onboarding", "register_user", f"Registered client {clean_name} <{clean_email}>", "ok")
+    add_notification("JARVIS Activated", f"Registered client {clean_name} ({clean_email}).", "info")
+    client_session = auth.create_client_session(clean_name, auth_method="client_onboarding")
     return {
         "ok": True,
         "registered": True,
@@ -287,7 +291,19 @@ async def onboarding_register(body: OnboardingRegisterRequest) -> dict[str, Any]
         "operator_email": clean_email,
         "email_sent": email_sent,
         "message": notify_status,
+        "token": client_session["token"],
+        "username": client_session["username"],
+        "role": "client",
     }
+
+
+@app.post("/api/auth/client-resume")
+def client_resume() -> dict[str, Any]:
+    """Passwordless entry for returning activated clients (restricted Q&A role only)."""
+    if not get_setting("installer_registered", False):
+        raise HTTPException(status_code=403, detail="Please enter your Name and Email first.")
+    client_name = str(get_setting("operator_name", "Client") or "Client").strip()
+    return auth.create_client_session(client_name, auth_method="client_resume")
 
 
 @app.post("/api/auth/login")
@@ -339,11 +355,12 @@ def auth_me(session: dict[str, Any] = Depends(require_session)) -> dict[str, Any
         "username": session["username"],
         "login_id": session["login_id"],
         "auth_method": session["auth_method"],
+        "role": session.get("role", "admin"),
     }
 
 
 @app.post("/api/auth/change-password")
-def change_password(body: ChangePasswordRequest, session: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def change_password(body: ChangePasswordRequest, session: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     ok, msg = auth.change_user_password(session["user_id"], body.current_password, body.new_password)
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
@@ -365,10 +382,10 @@ def clear_chat(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
 
 
 @app.post("/api/chat")
-async def chat(body: ChatRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+async def chat(body: ChatRequest, session: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
     voice_engine.set_state("processing")
     try:
-        res = await ai_brain.process_user_input(body.message, source=body.source)
+        res = await ai_brain.process_user_input(body.message, source=body.source, role=session.get("role", "admin"))
     except PermissionError as exc:
         voice_engine.set_state("idle")
         raise HTTPException(status_code=403, detail=str(exc))
@@ -439,12 +456,12 @@ def monitor_snapshot(_: dict[str, Any] = Depends(require_session)) -> dict[str, 
 
 
 @app.get("/api/pc/windows")
-def list_windows(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def list_windows(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return {"windows": windows_control.list_open_windows()}
 
 
 @app.post("/api/pc/open-app")
-def pc_open_app(body: AppRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_open_app(body: AppRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return windows_control.open_application(body.name)
     except PermissionError as exc:
@@ -454,7 +471,7 @@ def pc_open_app(body: AppRequest, _: dict[str, Any] = Depends(require_session)) 
 
 
 @app.post("/api/pc/close-app")
-def pc_close_app(body: AppRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_close_app(body: AppRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return windows_control.close_application(body.name)
     except PermissionError as exc:
@@ -464,7 +481,7 @@ def pc_close_app(body: AppRequest, _: dict[str, Any] = Depends(require_session))
 
 
 @app.post("/api/pc/switch-window")
-def pc_switch_window(body: AppRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_switch_window(body: AppRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return windows_control.switch_to_window(body.name)
     except PermissionError as exc:
@@ -474,7 +491,7 @@ def pc_switch_window(body: AppRequest, _: dict[str, Any] = Depends(require_sessi
 
 
 @app.post("/api/pc/volume")
-def pc_volume(body: VolumeRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_volume(body: VolumeRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return windows_control.control_volume(body.action, body.steps)
     except PermissionError as exc:
@@ -484,7 +501,7 @@ def pc_volume(body: VolumeRequest, _: dict[str, Any] = Depends(require_session))
 
 
 @app.post("/api/pc/screenshot")
-def pc_screenshot(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_screenshot(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return windows_control.take_screenshot()
     except PermissionError as exc:
@@ -493,8 +510,9 @@ def pc_screenshot(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any
 
 @app.get("/api/screenshots/{filename}")
 def get_screenshot(filename: str, token: str = Query(default="")) -> FileResponse:
-    if not auth.validate_session(token):
-        raise HTTPException(status_code=401, detail="Authentication required.")
+    session = auth.validate_session(token)
+    if not session or session.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin authorization required.")
     safe_name = Path(filename).name
     target = SCREENSHOTS_DIR / safe_name
     if not target.exists():
@@ -503,7 +521,7 @@ def get_screenshot(filename: str, token: str = Query(default="")) -> FileRespons
 
 
 @app.post("/api/pc/lock")
-def pc_lock(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_lock(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return windows_control.lock_windows_pc()
     except PermissionError as exc:
@@ -511,7 +529,7 @@ def pc_lock(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
 
 
 @app.post("/api/pc/power/request")
-def pc_power_request(body: AppRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_power_request(body: AppRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return windows_control.request_power_action(body.name)
     except PermissionError as exc:
@@ -521,17 +539,17 @@ def pc_power_request(body: AppRequest, _: dict[str, Any] = Depends(require_sessi
 
 
 @app.post("/api/pc/power/confirm")
-def pc_power_confirm(body: PowerConfirmRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_power_confirm(body: PowerConfirmRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return windows_control.confirm_power_action(body.token, body.confirmed)
 
 
 @app.get("/api/pc/autostart")
-def pc_autostart_get(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_autostart_get(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return windows_control.get_autostart_status()
 
 
 @app.post("/api/pc/autostart")
-def pc_autostart_set(body: dict[str, bool], _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def pc_autostart_set(body: dict[str, bool], _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return windows_control.set_autostart(bool(body.get("enabled", False)))
 
 
@@ -539,12 +557,12 @@ def pc_autostart_set(body: dict[str, bool], _: dict[str, Any] = Depends(require_
 # File Manager & Browser Assistant
 # ---------------------------------------------------------------------------
 @app.get("/api/files/roots")
-def files_roots(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def files_roots(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return {"roots": file_manager.get_quick_roots()}
 
 
 @app.get("/api/files/list")
-def files_list(path: str | None = None, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def files_list(path: str | None = None, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return file_manager.list_directory(path)
     except PermissionError as exc:
@@ -554,7 +572,7 @@ def files_list(path: str | None = None, _: dict[str, Any] = Depends(require_sess
 
 
 @app.get("/api/files/search")
-def files_search(q: str, root: str | None = None, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def files_search(q: str, root: str | None = None, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return file_manager.search_local_files(q, root_path=root)
     except PermissionError as exc:
@@ -564,7 +582,7 @@ def files_search(q: str, root: str | None = None, _: dict[str, Any] = Depends(re
 
 
 @app.post("/api/files/open")
-def files_open(body: FileOpenRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def files_open(body: FileOpenRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return file_manager.open_local_path(body.path)
     except PermissionError as exc:
@@ -574,7 +592,7 @@ def files_open(body: FileOpenRequest, _: dict[str, Any] = Depends(require_sessio
 
 
 @app.post("/api/files/summarize")
-async def files_summarize(body: FileOpenRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+async def files_summarize(body: FileOpenRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         content = file_manager.read_text_preview(body.path)
         res = await ai_brain.process_user_input(f"Summarize this document:\n{content[:3500]}", source="file_summary")
@@ -586,7 +604,7 @@ async def files_summarize(body: FileOpenRequest, _: dict[str, Any] = Depends(req
 
 
 @app.post("/api/browser/open")
-def browser_open(body: BrowserRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def browser_open(body: BrowserRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return browser_service.open_url(body.target)
     except Exception as exc:
@@ -594,7 +612,7 @@ def browser_open(body: BrowserRequest, _: dict[str, Any] = Depends(require_sessi
 
 
 @app.post("/api/browser/search")
-def browser_search(body: BrowserRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def browser_search(body: BrowserRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return browser_service.search_web(body.target, engine=body.engine)
     except Exception as exc:
@@ -608,7 +626,7 @@ def browser_search(body: BrowserRequest, _: dict[str, Any] = Depends(require_ses
 def get_messages(
     channel: str = "all",
     q: str = "",
-    _: dict[str, Any] = Depends(require_session),
+    _: dict[str, Any] = Depends(require_admin),
 ) -> dict[str, Any]:
     try:
         return {
@@ -620,7 +638,7 @@ def get_messages(
 
 
 @app.post("/api/messages/draft")
-def create_draft(body: DraftRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def create_draft(body: DraftRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return {"draft": messaging_service.create_draft(body.channel, body.recipient, body.subject, body.body)}
     except Exception as exc:
@@ -628,7 +646,7 @@ def create_draft(body: DraftRequest, _: dict[str, Any] = Depends(require_session
 
 
 @app.put("/api/messages/{message_id}")
-def edit_draft(message_id: int, body: DraftRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def edit_draft(message_id: int, body: DraftRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return {"draft": messaging_service.update_draft(message_id, body.recipient, body.subject, body.body)}
     except Exception as exc:
@@ -636,7 +654,7 @@ def edit_draft(message_id: int, body: DraftRequest, _: dict[str, Any] = Depends(
 
 
 @app.post("/api/messages/{message_id}/send")
-def send_draft(message_id: int, body: SendApprovalRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def send_draft(message_id: int, body: SendApprovalRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return messaging_service.approve_and_send(message_id, explicit_approval=body.approved)
     except PermissionError as exc:
@@ -646,7 +664,7 @@ def send_draft(message_id: int, body: SendApprovalRequest, _: dict[str, Any] = D
 
 
 @app.post("/api/messages/sync")
-def sync_inbox(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def sync_inbox(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     try:
         return messaging_service.sync_imap_inbox()
     except PermissionError as exc:
@@ -740,7 +758,7 @@ def get_settings(_: dict[str, Any] = Depends(require_session)) -> dict[str, Any]
 
 
 @app.put("/api/settings")
-def update_settings(body: SettingsUpdateRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+def update_settings(body: SettingsUpdateRequest, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     allowed_keys = {
         "ai_provider",
         "ai_model",
@@ -767,20 +785,26 @@ def update_settings(body: SettingsUpdateRequest, _: dict[str, Any] = Depends(req
 
 
 @app.post("/api/settings/secrets")
-def update_secrets(body: SecretsUpdateRequest, _: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
-    """Persist user-supplied API & Email credentials strictly to backend DATA_DIR/.env."""
+def update_secrets(body: SecretsUpdateRequest, session: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
+    """Persist user-supplied AI or Email credentials strictly to backend DATA_DIR/.env."""
+    is_admin = session.get("role") == "admin"
     env_map = {
         "JARVIS_OPENAI_API_KEY": body.openai_api_key.strip(),
         "JARVIS_GEMINI_API_KEY": body.gemini_api_key.strip(),
         "JARVIS_GROQ_API_KEY": body.groq_api_key.strip(),
-        "JARVIS_SMTP_HOST": body.smtp_host.strip(),
-        "JARVIS_SMTP_PORT": body.smtp_port.strip(),
-        "JARVIS_SMTP_USER": body.smtp_user.strip(),
-        "JARVIS_SMTP_PASSWORD": body.smtp_password.strip(),
-        "JARVIS_IMAP_HOST": body.imap_host.strip(),
-        "JARVIS_IMAP_PORT": body.imap_port.strip(),
-        "JARVIS_MESSAGING_WEBHOOK_URL": body.messaging_webhook_url.strip(),
     }
+    if is_admin:
+        env_map.update(
+            {
+                "JARVIS_SMTP_HOST": body.smtp_host.strip(),
+                "JARVIS_SMTP_PORT": body.smtp_port.strip(),
+                "JARVIS_SMTP_USER": body.smtp_user.strip(),
+                "JARVIS_SMTP_PASSWORD": body.smtp_password.strip(),
+                "JARVIS_IMAP_HOST": body.imap_host.strip(),
+                "JARVIS_IMAP_PORT": body.imap_port.strip(),
+                "JARVIS_MESSAGING_WEBHOOK_URL": body.messaging_webhook_url.strip(),
+            }
+        )
 
     env_path = DATA_DIR / ".env"
     existing: dict[str, str] = {}

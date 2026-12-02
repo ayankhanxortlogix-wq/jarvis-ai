@@ -29,14 +29,14 @@
         <span class="orb-ring orb-ring-inner"></span>
         <span class="orb-core">J</span>
       </div>
-      <p class="mono-tag">MARK VII STARK-PROTOCOL // BIOMETRIC &amp; KEY ACCESS</p>
+      <p class="mono-tag">MARK VII STARK-PROTOCOL // CLIENT ACTIVATION</p>
       <h1 class="login-title">J.A.R.V.I.S</h1>
-      <p class="login-subtitle">Operator: <strong id="login-operator-name">Ayan Khan</strong> &middot; Secure AI Desktop App</p>
+      <p class="login-subtitle">Operator: <strong id="login-operator-name">Ayan Khan</strong> &middot; AI Q&amp;A Desktop App</p>
 
-      <!-- Step 1 (First Install): Operator Registration -> Notifies Creator -->
+      <!-- Step 1 (First Install / Client Activation): Name & Email -> Notifies Ayan Khan, ZERO Password -->
       <div id="onboarding-panel" hidden>
         <p class="status-note" style="margin-bottom: 12px;">
-          First-time installation setup: enter your Name &amp; Email to activate your J.A.R.V.I.S. App.
+          Enter your Name &amp; Email to start J.A.R.V.I.S. (No password needed — straight Q&amp;A access).
         </p>
         <form id="onboard-form" class="login-form" autocomplete="on">
           <div class="field-group">
@@ -49,29 +49,39 @@
           </div>
           <div id="onboard-error" class="alert-error" role="alert" hidden></div>
           <div id="onboard-success" class="alert-success" hidden></div>
-          <button type="submit" class="btn-cyan btn-full" id="onboard-submit-btn">Activate J.A.R.V.I.S. App</button>
+          <button type="submit" class="btn-cyan btn-full" id="onboard-submit-btn">Start J.A.R.V.I.S.</button>
         </form>
+      </div>
+
+      <!-- Returning Client 1-Click Entry (No Password Needed) -->
+      <div id="client-resume-panel" hidden>
+        <p class="status-note" style="margin-bottom: 14px;">
+          Welcome back! Click below to ask questions with J.A.R.V.I.S. (read-only client session).
+        </p>
+        <div id="resume-error" class="alert-error" role="alert" hidden></div>
+        <button type="button" class="btn-cyan btn-full" id="client-resume-btn">Continue to J.A.R.V.I.S.</button>
         <div class="row-actions" style="justify-content: center; margin-top: 10px;">
-          <button type="button" class="link-btn" id="skip-to-login-btn">Already activated? Sign In</button>
+          <button type="button" class="link-btn" id="open-onboard-btn">Use a different Name &amp; Email</button>
         </div>
       </div>
 
-      <!-- Step 2: Secure Unlock -->
-      <div id="auth-panel">
+      <!-- Creator / Admin Only Sign In (Hidden unless Creator clicks below) -->
+      <div id="auth-panel" hidden>
+        <p class="mono-tag" style="margin-bottom: 10px; text-align: center;">CREATOR / ADMIN AUTHENTICATION</p>
         <form id="login-form" class="login-form" autocomplete="off">
           <div class="field-group">
-            <label for="login-id" class="field-label">Login Identifier</label>
+            <label for="login-id" class="field-label">Creator Login ID</label>
             <input id="login-id" name="login_id" type="text" class="hud-input" value="Jarvis" placeholder="Jarvis" required>
           </div>
 
           <div class="field-group">
-            <label for="login-password" class="field-label">Password</label>
-            <input id="login-password" name="password" type="password" class="hud-input" placeholder="Enter your password" required>
+            <label for="login-password" class="field-label">Admin Password</label>
+            <input id="login-password" name="password" type="password" class="hud-input" placeholder="Enter creator password" required>
           </div>
 
           <div id="login-error" class="alert-error" role="alert" hidden></div>
 
-          <button type="submit" class="btn-cyan btn-full" id="login-submit-btn">Unlock JARVIS</button>
+          <button type="submit" class="btn-cyan btn-full" id="login-submit-btn">Unlock Full Creator Mode</button>
         </form>
 
         <div class="login-divider"><span>OR OS AUTHENTICATION</span></div>
@@ -80,12 +90,16 @@
           Unlock with Windows Hello / OS Credentials
         </button>
         <div class="row-actions" style="justify-content: center; margin-top: 10px;">
-          <button type="button" class="link-btn" id="open-onboard-btn">Register Name &amp; Email</button>
+          <button type="button" class="link-btn" id="back-to-client-btn">&larr; Back to Client Entry</button>
         </div>
       </div>
 
+      <div class="row-actions" style="justify-content: center; margin-top: 14px;" id="creator-toggle-row">
+        <button type="button" class="link-btn" id="open-admin-login-btn">Creator / Admin Sign In (Ayan Khan)</button>
+      </div>
+
       <p class="login-footnote">
-        Built by Ayan Khan &middot; Salted PBKDF2 security &amp; universal AI knowledge engine.
+        Built by Ayan Khan &middot; GoHighLevel Expert &amp; Front-End Developer.
       </p>
     </div>
   </section>
@@ -110,24 +124,24 @@
         <span class="nav-section-label">CORE</span>
         <button type="button" class="nav-item is-active" data-view="dashboard">Voice &amp; Overview</button>
         <button type="button" class="nav-item" data-view="chat">Chat Assistant</button>
-        <button type="button" class="nav-item" data-view="pc-control">PC Control</button>
-        <button type="button" class="nav-item" data-view="files">File Manager</button>
+        <button type="button" class="nav-item" data-view="pc-control" data-admin-only="1">PC Control</button>
+        <button type="button" class="nav-item" data-view="files" data-admin-only="1">File Manager</button>
 
-        <span class="nav-section-label">COMMUNICATION</span>
-        <button type="button" class="nav-item" data-view="messaging">Messaging</button>
-        <button type="button" class="nav-item" data-view="email">Email</button>
-        <button type="button" class="nav-item" data-view="browser">Browser Assistant</button>
+        <span class="nav-section-label" data-admin-only="1">COMMUNICATION</span>
+        <button type="button" class="nav-item" data-view="messaging" data-admin-only="1">Messaging</button>
+        <button type="button" class="nav-item" data-view="email" data-admin-only="1">Email</button>
+        <button type="button" class="nav-item" data-view="browser" data-admin-only="1">Browser Assistant</button>
         <button type="button" class="nav-item" data-view="tasks">Task Manager</button>
 
         <span class="nav-section-label">SYSTEM</span>
         <button type="button" class="nav-item" data-view="notifications">Notifications <span id="notif-badge" class="nav-badge" hidden>0</span></button>
-        <button type="button" class="nav-item" data-view="monitor">System Monitoring</button>
-        <button type="button" class="nav-item" data-view="settings">Settings</button>
-        <button type="button" class="nav-item" data-view="security">Security &amp; Permissions</button>
+        <button type="button" class="nav-item" data-view="monitor" data-admin-only="1">System Monitoring</button>
+        <button type="button" class="nav-item" data-view="settings" id="nav-settings-btn">Settings</button>
+        <button type="button" class="nav-item" data-view="security" data-admin-only="1">Security &amp; Permissions</button>
       </nav>
 
       <div class="sidebar-footer">
-        <button type="button" class="btn-danger btn-sm btn-full" id="lock-pc-quick">Lock Windows PC</button>
+        <button type="button" class="btn-danger btn-sm btn-full" id="lock-pc-quick" data-admin-only="1">Lock Windows PC</button>
         <button type="button" class="btn-outline btn-sm btn-full" id="logout-btn">Sign Out</button>
         <button type="button" class="btn-outline btn-sm btn-full" id="stop-server-btn">Stop JARVIS Server</button>
       </div>
@@ -215,9 +229,9 @@
               <div class="chip-row">
                 <button type="button" class="chip-btn dash-chip" data-prompt="Who built you?">Who built you?</button>
                 <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, what time is it?">What time is it?</button>
-                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, open Chrome">Open Chrome</button>
-                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, search for my project files">Search files</button>
-                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, draft a message for my manager">Draft message</button>
+                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, open Chrome" data-admin-only="1">Open Chrome</button>
+                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, search for my project files" data-admin-only="1">Search files</button>
+                <button type="button" class="chip-btn dash-chip" data-prompt="Hey Jarvis, draft a message for my manager" data-admin-only="1">Draft message</button>
               </div>
             </div>
           </div>
@@ -236,9 +250,9 @@
               <p id="dash-date" class="status-note" style="margin-top: 4px;">--</p>
               <div class="quick-matrix">
                 <button type="button" class="matrix-btn" data-nav="chat">AI Chat</button>
-                <button type="button" class="matrix-btn" data-nav="pc-control">PC Control</button>
-                <button type="button" class="matrix-btn" data-nav="files">File Manager</button>
-                <button type="button" class="matrix-btn" data-nav="messaging">Messaging</button>
+                <button type="button" class="matrix-btn" data-nav="pc-control" data-admin-only="1">PC Control</button>
+                <button type="button" class="matrix-btn" data-nav="files" data-admin-only="1">File Manager</button>
+                <button type="button" class="matrix-btn" data-nav="messaging" data-admin-only="1">Messaging</button>
               </div>
             </div>
 
@@ -248,7 +262,7 @@
                   <span class="mono-tag">INTEGRATIONS</span>
                   <h3>Connected Services</h3>
                 </div>
-                <button type="button" class="btn-outline btn-sm" id="dash-configure-btn">Configure</button>
+                <button type="button" class="btn-outline btn-sm" id="dash-configure-btn" data-admin-only="1">Configure</button>
               </div>
               <ul class="service-list" id="connected-services-list"></ul>
             </div>
@@ -526,7 +540,7 @@
 
         <!-- 11. SETTINGS -->
         <section class="view-panel" id="view-settings">
-          <div class="hud-card">
+          <div class="hud-card" id="settings-core-card" data-admin-only="1">
             <span class="mono-tag">CONFIGURATION</span>
             <h2>AI, Voice &amp; Startup Settings</h2>
             <form id="settings-form" class="stack-form">
@@ -580,28 +594,28 @@
                   <label for="sec-gemini-key" class="field-label">Google Gemini API Key</label>
                   <input id="sec-gemini-key" type="password" class="hud-input" placeholder="AIza... (leave blank to keep existing)">
                 </div>
-                <div class="field-group">
+                <div class="field-group" data-admin-only="1">
                   <label for="sec-smtp-user" class="field-label">Email Address (SMTP/IMAP User)</label>
                   <input id="sec-smtp-user" type="email" class="hud-input" placeholder="you@gmail.com">
                 </div>
-                <div class="field-group">
+                <div class="field-group" data-admin-only="1">
                   <label for="sec-smtp-pass" class="field-label">Email App Password</label>
                   <input id="sec-smtp-pass" type="password" class="hud-input" placeholder="16-char Google App Password">
                 </div>
-                <div class="field-group">
+                <div class="field-group" data-admin-only="1">
                   <label for="sec-smtp-host" class="field-label">SMTP Host (default: smtp.gmail.com)</label>
                   <input id="sec-smtp-host" type="text" class="hud-input" placeholder="smtp.gmail.com">
                 </div>
-                <div class="field-group">
+                <div class="field-group" data-admin-only="1">
                   <label for="sec-imap-host" class="field-label">IMAP Host (default: imap.gmail.com)</label>
                   <input id="sec-imap-host" type="text" class="hud-input" placeholder="imap.gmail.com">
                 </div>
               </div>
-              <div class="field-group">
+              <div class="field-group" data-admin-only="1">
                 <label for="sec-webhook-url" class="field-label">Messaging Webhook URL (Optional)</label>
                 <input id="sec-webhook-url" type="url" class="hud-input" placeholder="https://...">
               </div>
-              <button type="submit" class="btn-cyan">Save API &amp; Email Keys</button>
+              <button type="submit" class="btn-cyan">Save Optional AI Key</button>
               <p id="secrets-status" class="status-note"></p>
             </form>
           </div>

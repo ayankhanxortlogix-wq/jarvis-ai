@@ -7,11 +7,11 @@ if (-not (Test-Path $PyInstaller)) {
     $PyInstaller = "pyinstaller"
 }
 
-Write-Host "Building JARVIS standalone Windows executable..." -ForegroundColor Cyan
+Write-Host "Building tamper-resistant single-file JARVIS executable..." -ForegroundColor Cyan
 & $PyInstaller `
     --noconfirm `
     --clean `
-    --onedir `
+    --onefile `
     --windowed `
     --name "JARVIS" `
     --icon "frontend\assets\jarvis-icon.ico" `
@@ -26,4 +26,4 @@ Write-Host "Building JARVIS standalone Windows executable..." -ForegroundColor C
     --hidden-import "uvicorn.lifespan.on" `
     "jarvis.py"
 
-Write-Host "Build complete! Output executable: $ProjectDir\dist\JARVIS\JARVIS.exe" -ForegroundColor Green
+Write-Host "Build complete! Output executable: $ProjectDir\dist\JARVIS.exe" -ForegroundColor Green

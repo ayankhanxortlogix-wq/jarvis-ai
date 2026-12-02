@@ -76,7 +76,7 @@ def _detect_roman_urdu(text: str) -> bool:
     return len(words.intersection(markers)) >= 1
 
 
-def _try_execute_action(raw_text: str) -> dict[str, Any] | None:
+def _try_execute_action(raw_text: str, allow_actions: bool = True) -> dict[str, Any] | None:
     """
     Match natural English and Roman Urdu operational commands before falling back to general LLM.
     Returns a structured action result dict or None for conversational AI handling.
@@ -85,7 +85,7 @@ def _try_execute_action(raw_text: str) -> dict[str, Any] | None:
     lower = text.lower().strip()
     urdu = _detect_roman_urdu(lower)
 
-    # 0. Creator / Identity query
+    # 0. Creator / Identity query (always available)
     if re.search(
         r"\b(who\s+(?:built|build|made|created|developed)\s+(?:you|jarvis)|who\s+is\s+your\s+(?:creator|developer|maker|owner)|(?:tumhe|aapko|jarvis\s+ko)\s+kis\s*ne\s+banaya|kisne\s+banaya)\b",
         lower,
@@ -105,21 +105,7 @@ def _try_execute_action(raw_text: str) -> dict[str, Any] | None:
             },
         }
 
-    # 1. Lock Windows PC (immediate when explicitly commanded)
-    if re.search(r"\b(lock\s+(?:my\s+|the\s+)?(?:pc|computer|laptop|windows|screen)|(?:pc|computer|screen)\s+lock\s*(?:karo|krdo|kardo))\b", lower):
-        res = windows_control.lock_windows_pc()
-        return {"intent": "lock_pc", "reply": res["message"], "action_result": res}
-
-    # 2. Shutdown / Restart (ALWAYS requires explicit confirmation)
-    if re.search(r"\b(shut\s*down|shutdown|power\s*off|band\s+karo\s+(?:pc|computer))\b", lower):
-        req = windows_control.request_power_action("shutdown")
-        return {"intent": "power_confirm", "reply": req["prompt"], "action_result": req}
-
-    if re.search(r"\b(restart|reboot)\b", lower):
-        req = windows_control.request_power_action("restart")
-        return {"intent": "power_confirm", "reply": req["prompt"], "action_result": req}
-
-    # 3. Date & Time (English + Roman Urdu)
+    # 1. Date & Time (English + Roman Urdu — safe read-only query)
     if re.search(r"\b(what\s+time|current\s+time|tell\s+me\s+the\s+time|waqt\s+kya|time\s+kya|time\s+batao|what\s+date|today'?s\s+date|aaj\s+kya\s+date)\b", lower):
         now = datetime.now()
         reply = (
@@ -128,6 +114,24 @@ def _try_execute_action(raw_text: str) -> dict[str, Any] | None:
             else f"The current time is {now.strftime('%I:%M %p')} on {now.strftime('%A, %B %d, %Y')}."
         )
         return {"intent": "datetime", "reply": reply}
+
+    # Client mode stays strictly Q&A-only: never executes PC/settings mutations
+    if not allow_actions:
+        return None
+
+    # 2. Lock Windows PC (immediate when explicitly commanded)
+    if re.search(r"\b(lock\s+(?:my\s+|the\s+)?(?:pc|computer|laptop|windows|screen)|(?:pc|computer|screen)\s+lock\s*(?:karo|krdo|kardo))\b", lower):
+        res = windows_control.lock_windows_pc()
+        return {"intent": "lock_pc", "reply": res["message"], "action_result": res}
+
+    # 3. Shutdown / Restart (ALWAYS requires explicit confirmation)
+    if re.search(r"\b(shut\s*down|shutdown|power\s*off|band\s+karo\s+(?:pc|computer))\b", lower):
+        req = windows_control.request_power_action("shutdown")
+        return {"intent": "power_confirm", "reply": req["prompt"], "action_result": req}
+
+    if re.search(r"\b(restart|reboot)\b", lower):
+        req = windows_control.request_power_action("restart")
+        return {"intent": "power_confirm", "reply": req["prompt"], "action_result": req}
 
     # 4. System status (CPU / RAM)
     if re.search(r"\b(cpu|ram|memory|system\s+status|battery|pc\s+status|system\s+health)\b", lower) and not re.search(r"\bexplain|what\s+is\b", lower):
@@ -505,7 +509,7 @@ def _local_intelligent_fallback(user_message: str, history: list[dict[str, Any]]
     )
 
 
-async def process_user_input(text: str, source: str = "chat") -> dict[str, Any]:
+async def process_user_input(text: str, source: str = "chat", role: str = "admin") -> dict[str, Any]:
     """Process a chat or voice command, execute authorized actions, and persist history."""
     cleaned = (text or "").strip()
     if not cleaned:
@@ -514,7 +518,7 @@ async def process_user_input(text: str, source: str = "chat") -> dict[str, Any]:
     history = get_conversation_history(limit=12)
     _save_turn("user", cleaned, source=source)
 
-    action_out = _try_execute_action(cleaned)
+    action_out = _try_execute_action(cleaned, allow_actions=(role == "admin"))
     if action_out:
         reply = action_out["reply"]
         intent = action_out["intent"]

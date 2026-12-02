@@ -10,7 +10,7 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from .database import get_conn, log_activity, utc_now_iso
+from .database import get_conn, get_setting, log_activity, utc_now_iso
 
 PBKDF2_ITERATIONS = 260_000
 SESSION_HOURS = 12
@@ -56,6 +56,23 @@ def create_session(user_id: int, auth_method: str = "password") -> str:
     return token
 
 
+def create_client_session(client_name: str, auth_method: str = "client_onboarding") -> dict[str, Any]:
+    """Issue a restricted client-only Q&A session (cannot modify JARVIS settings or system)."""
+    with get_conn() as conn:
+        user = conn.execute("SELECT id FROM users LIMIT 1").fetchone()
+    if not user:
+        raise RuntimeError("System user seed missing.")
+    token = create_session(int(user["id"]), auth_method=auth_method)
+    log_activity("client", "client_session_started", f"Client '{client_name}' entered via {auth_method}", "ok")
+    return {
+        "token": token,
+        "username": client_name,
+        "login_id": "Client",
+        "auth_method": auth_method,
+        "role": "client",
+    }
+
+
 def validate_session(token: str | None) -> dict[str, Any] | None:
     if not token:
         return None
@@ -78,12 +95,15 @@ def validate_session(token: str | None) -> dict[str, Any] | None:
             return None
     except ValueError:
         return None
+    role = "client" if row["auth_method"] in ("client_onboarding", "client_resume") else "admin"
+    display_name = str(get_setting("operator_name", row["username"])) if role == "client" else row["username"]
     return {
         "token": row["token"],
         "user_id": row["user_id"],
-        "username": row["username"],
-        "login_id": row["login_id"],
+        "username": display_name,
+        "login_id": "Client" if role == "client" else row["login_id"],
         "auth_method": row["auth_method"],
+        "role": role,
     }
 
 
@@ -112,6 +132,7 @@ def authenticate_with_password(login_id: str, password: str) -> dict[str, Any] |
         "username": user["username"],
         "login_id": user["login_id"],
         "auth_method": "password",
+        "role": "admin",
     }
 
 
@@ -208,6 +229,7 @@ if ($ctx.ValidateCredentials($netCred.UserName, $netCred.Password)) {{
                 "token": token,
                 "username": user["username"],
                 "login_id": user["login_id"],
+                "role": "admin",
             }
         reason = out or (proc.stderr or "").strip() or "Windows verification was cancelled or denied."
         log_activity("security", "os_auth_failed", reason[:200], "warn")

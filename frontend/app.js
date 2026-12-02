@@ -22,6 +22,7 @@
     sfxCtx: null,
     hasGreeted: false,
     operatorName: "Ayan Khan",
+    role: "client",
     deferredInstallPrompt: null
   };
 
@@ -165,24 +166,62 @@
   }
 
   const onboardingPanel = document.getElementById("onboarding-panel");
+  const clientResumePanel = document.getElementById("client-resume-panel");
   const authPanel = document.getElementById("auth-panel");
+  const creatorToggleRow = document.getElementById("creator-toggle-row");
   const onboardForm = document.getElementById("onboard-form");
   const onboardError = document.getElementById("onboard-error");
   const onboardSuccess = document.getElementById("onboard-success");
+  const clientResumeBtn = document.getElementById("client-resume-btn");
+  const resumeError = document.getElementById("resume-error");
 
-  function showOnboardingStep(show) {
-    if (!onboardingPanel || !authPanel) return;
-    onboardingPanel.hidden = !show;
-    authPanel.hidden = show;
+  function setEntryMode(mode) {
+    if (onboardingPanel) onboardingPanel.hidden = mode !== "onboarding";
+    if (clientResumePanel) clientResumePanel.hidden = mode !== "resume";
+    if (authPanel) authPanel.hidden = mode !== "admin";
+    if (creatorToggleRow) creatorToggleRow.hidden = mode === "admin";
   }
 
-  const skipToLoginBtn = document.getElementById("skip-to-login-btn");
-  if (skipToLoginBtn) {
-    skipToLoginBtn.addEventListener("click", () => showOnboardingStep(false));
+  function applyRoleUI(role) {
+    const isAdmin = role === "admin";
+    document.querySelectorAll('[data-admin-only="1"]').forEach((el) => {
+      el.hidden = !isAdmin;
+    });
+    const navSetBtn = document.getElementById("nav-settings-btn");
+    if (navSetBtn) navSetBtn.textContent = isAdmin ? "Settings" : "API Key (Optional)";
+    const stopBtn = document.getElementById("stop-server-btn");
+    if (stopBtn) stopBtn.hidden = false;
   }
+
   const openOnboardBtn = document.getElementById("open-onboard-btn");
   if (openOnboardBtn) {
-    openOnboardBtn.addEventListener("click", () => showOnboardingStep(true));
+    openOnboardBtn.addEventListener("click", () => setEntryMode("onboarding"));
+  }
+  const openAdminLoginBtn = document.getElementById("open-admin-login-btn");
+  if (openAdminLoginBtn) {
+    openAdminLoginBtn.addEventListener("click", () => setEntryMode("admin"));
+  }
+  const backToClientBtn = document.getElementById("back-to-client-btn");
+  if (backToClientBtn) {
+    backToClientBtn.addEventListener("click", () => initOnboardingStatus());
+  }
+
+  if (clientResumeBtn) {
+    clientResumeBtn.addEventListener("click", async () => {
+      if (resumeError) resumeError.hidden = true;
+      clientResumeBtn.disabled = true;
+      try {
+        const res = await api("/api/auth/client-resume", { method: "POST" });
+        await enterDashboard(res);
+      } catch (err) {
+        if (resumeError) {
+          resumeError.textContent = err.message;
+          resumeError.hidden = false;
+        }
+      } finally {
+        clientResumeBtn.disabled = false;
+      }
+    });
   }
 
   if (onboardForm) {
@@ -204,17 +243,21 @@
         });
         syncOperatorDisplays(res.operator_name || name);
         tickClock();
-        onboardSuccess.textContent = `Welcome ${name}! ${res.message || "App activated."}`;
+        onboardSuccess.textContent = `Welcome ${name}! Entering J.A.R.V.I.S...`;
         onboardSuccess.hidden = false;
         playHudChime("wake");
-        setTimeout(() => showOnboardingStep(false), 900);
+        if (res.token) {
+          await enterDashboard(res);
+        } else {
+          setEntryMode("resume");
+        }
       } catch (err) {
         onboardError.textContent = err.message;
         onboardError.hidden = false;
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = "Activate J.A.R.V.I.S. App";
+          submitBtn.textContent = "Start J.A.R.V.I.S.";
         }
       }
     });
@@ -227,19 +270,24 @@
         syncOperatorDisplays(status.operator_name);
         tickClock();
       }
-      if (!status.registered && !state.token) {
-        showOnboardingStep(true);
+      if (clientResumeBtn && status.operator_name) {
+        clientResumeBtn.textContent = `Continue as ${status.operator_name} (No Password)`;
+      }
+      if (!state.token) {
+        setEntryMode(status.registered ? "resume" : "onboarding");
       }
     } catch (_) {
-      // Non-fatal
+      if (!state.token) setEntryMode("onboarding");
     }
   }
 
   async function enterDashboard(sessionData) {
     state.token = sessionData.token;
+    state.role = sessionData.role || "admin";
     sessionStorage.setItem("jarvis_token", state.token);
     syncOperatorDisplays(sessionData.username || state.operatorName || "Ayan Khan");
     tickClock();
+    applyRoleUI(state.role);
     loginScreen.hidden = true;
     appShell.hidden = false;
     connectWebSocket();
@@ -249,7 +297,9 @@
       playHudChime("boot");
       const transcriptEl = document.getElementById("live-transcript");
       if (transcriptEl) {
-        transcriptEl.textContent = 'J.A.R.V.I.S. neural core online. At your service, sir. Say "Hey Jarvis" or enter a command.';
+        transcriptEl.textContent = state.role === "client"
+          ? 'J.A.R.V.I.S. online. Ask any question by voice or chat.'
+          : 'J.A.R.V.I.S. neural core online. At your service, sir.';
       }
     }
   }
@@ -263,10 +313,12 @@
       state.ws = null;
     }
     state.token = "";
+    state.role = "client";
     sessionStorage.removeItem("jarvis_token");
     appShell.hidden = true;
     loginScreen.hidden = false;
     document.getElementById("login-password").value = "";
+    await initOnboardingStatus();
   }
 
   loginForm.addEventListener("submit", async (e) => {
@@ -1389,14 +1441,16 @@
   });
 
   async function refreshAllModules() {
-    await Promise.all([
+    const jobs = [
       loadChatHistory(),
-      loadFileRoots(),
       loadNotifications(),
       loadActivities(),
-      loadMonitorSnapshot(),
       loadSettings()
-    ]);
+    ];
+    if (state.role === "admin") {
+      jobs.push(loadFileRoots(), loadMonitorSnapshot());
+    }
+    await Promise.all(jobs);
   }
 
   // Initialize onboarding state & restore session if token still valid

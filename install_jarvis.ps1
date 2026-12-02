@@ -4,19 +4,23 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ProjectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$DistDir = Join-Path $ProjectDir "dist\JARVIS"
-
-if (-not (Test-Path (Join-Path $DistDir "JARVIS.exe"))) {
-    Write-Error "dist\JARVIS\JARVIS.exe not found. Run .\build_windows.ps1 first."
-    exit 1
-}
+$OneFileExe = Join-Path $ProjectDir "dist\JARVIS.exe"
+$OneDirExe = Join-Path $ProjectDir "dist\JARVIS\JARVIS.exe"
 
 $InstallDir = Join-Path $env:LOCALAPPDATA "JARVIS"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Copy-Item -Path "$DistDir\*" -Destination $InstallDir -Recurse -Force
+
+if (Test-Path $OneFileExe) {
+    Copy-Item -Path $OneFileExe -Destination (Join-Path $InstallDir "JARVIS.exe") -Force
+} elseif (Test-Path $OneDirExe) {
+    Copy-Item -Path (Join-Path $ProjectDir "dist\JARVIS\*") -Destination $InstallDir -Recurse -Force
+} else {
+    Write-Error "dist\JARVIS.exe not found. Run .\build_windows.ps1 first."
+    exit 1
+}
 
 $ExePath = Join-Path $InstallDir "JARVIS.exe"
-$IconPath = Join-Path $InstallDir "_internal\frontend\assets\jarvis-icon.ico"
+$IconPath = $ExePath
 $WshShell = New-Object -ComObject WScript.Shell
 
 function Set-JarvisShortcut([string]$ShortcutPath) {

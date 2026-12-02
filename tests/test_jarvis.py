@@ -194,6 +194,25 @@ def test_onboarding_registration_and_universal_qa(client: TestClient, monkeypatc
     assert reg.status_code == 200
     assert reg.json()["registered"] is True
     assert reg.json()["operator_name"] == "Sara Ali"
+    assert reg.json()["role"] == "client"
+    assert reg.json()["token"]
+    client_headers = {"Authorization": f"Bearer {reg.json()['token']}"}
+
+    # Returning client gets passwordless Q&A session
+    resume = client.post("/api/auth/client-resume")
+    assert resume.status_code == 200
+    assert resume.json()["role"] == "client"
+
+    # Client can ask questions cleanly
+    client_qa = client.post("/api/chat", headers=client_headers, json={"message": "what is 12 + 8?"})
+    assert client_qa.status_code == 200
+    assert client_qa.json()["intent"] == "math"
+
+    # Client cannot modify JARVIS settings, password, PC controls, or files
+    assert client.put("/api/settings", headers=client_headers, json={"updates": {"ai_provider": "openai"}}).status_code == 403
+    assert client.post("/api/auth/change-password", headers=client_headers, json={"current_password": "jarvis-new-99", "new_password": "hacked"}).status_code == 403
+    assert client.post("/api/pc/lock", headers=client_headers).status_code == 403
+    assert client.get("/api/files/list", headers=client_headers).status_code == 403
 
     after = client.get("/api/onboarding/status")
     assert after.status_code == 200
