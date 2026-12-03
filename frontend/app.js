@@ -42,7 +42,9 @@
         boot: [[523.25, 0, 0.09], [659.25, 0.08, 0.09], [783.99, 0.16, 0.16]],
         wake: [[660, 0, 0.08], [988, 0.07, 0.14]],
         send: [[580, 0, 0.06], [760, 0.05, 0.08]],
-        reply: [[880, 0, 0.06], [660, 0.06, 0.1]]
+        reply: [[880, 0, 0.06], [660, 0.06, 0.1]],
+        grant: [[620, 0, 0.06], [880, 0.06, 0.12]],
+        decline: [[320, 0, 0.09], [240, 0.09, 0.15]]
       };
       const notes = presets[kind] || presets.send;
       notes.forEach(([freq, offset, dur]) => {
@@ -63,6 +65,27 @@
     }
   }
 
+  // Spoken Stark HUD status feedback ("Authentication granted", "Authentication declined", "Granted", "Declined")
+  function speakHudVoice(phrase, chimeKind = null, forceSpeak = false) {
+    if (chimeKind) playHudChime(chimeKind);
+    if (!forceSpeak && !state.sfxEnabled) return;
+    try {
+      if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(phrase);
+      utter.rate = 1.04;
+      utter.pitch = 0.94;
+      utter.volume = 0.95;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const preferred = voices.find((v) => /en[-_]gb|daniel|david|george|jarvis/i.test(`${v.lang} ${v.name}`))
+        || voices.find((v) => /^en/i.test(v.lang));
+      if (preferred) utter.voice = preferred;
+      window.speechSynthesis.speak(utter);
+    } catch (_) {
+      // SpeechSynthesis unavailable in headless/test browser
+    }
+  }
+
   const sfxBtn = document.getElementById("sfx-toggle-btn");
   function syncSfxButton() {
     if (!sfxBtn) return;
@@ -75,7 +98,11 @@
       state.sfxEnabled = !state.sfxEnabled;
       localStorage.setItem("jarvis_sfx", state.sfxEnabled ? "1" : "0");
       syncSfxButton();
-      if (state.sfxEnabled) playHudChime("wake");
+      if (state.sfxEnabled) {
+        speakHudVoice("HUD audio granted.", "grant", true);
+      } else {
+        speakHudVoice("HUD audio declined.", "decline", true);
+      }
     });
   }
 
@@ -212,8 +239,10 @@
       clientResumeBtn.disabled = true;
       try {
         const res = await api("/api/auth/client-resume", { method: "POST" });
+        speakHudVoice("Access granted.", "grant");
         await enterDashboard(res);
       } catch (err) {
+        speakHudVoice("Authentication declined.", "decline");
         if (resumeError) {
           resumeError.textContent = err.message;
           resumeError.hidden = false;
@@ -245,13 +274,14 @@
         tickClock();
         onboardSuccess.textContent = `Welcome ${name}! Entering J.A.R.V.I.S...`;
         onboardSuccess.hidden = false;
-        playHudChime("wake");
+        speakHudVoice("Access granted. Jarvis online.", "grant");
         if (res.token) {
           await enterDashboard(res);
         } else {
           setEntryMode("resume");
         }
       } catch (err) {
+        speakHudVoice("Authentication declined.", "decline");
         onboardError.textContent = err.message;
         onboardError.hidden = false;
       } finally {
@@ -331,8 +361,10 @@
         method: "POST",
         body: JSON.stringify({ login_id: loginId, password })
       });
+      speakHudVoice("Authentication granted. Welcome back, sir.", "grant");
       await enterDashboard(data);
     } catch (err) {
+      speakHudVoice("Authentication declined.", "decline");
       loginError.textContent = err.message;
       loginError.hidden = false;
     }
@@ -344,8 +376,10 @@
     winHelloBtn.textContent = "Waiting for Windows Verification...";
     try {
       const data = await api("/api/auth/windows-hello", { method: "POST" });
+      speakHudVoice("Authentication granted.", "grant");
       await enterDashboard(data);
     } catch (err) {
+      speakHudVoice("Authentication declined.", "decline");
       loginError.textContent = err.message;
       loginError.hidden = false;
     } finally {
@@ -680,9 +714,11 @@
      ======================================================================== */
   document.getElementById("ptt-btn").addEventListener("click", async () => {
     if (state.micMuted) {
+      speakHudVoice("Microphone declined.", "decline");
       document.getElementById("live-transcript").textContent = "Microphone is muted. Unmute first.";
       return;
     }
+    playHudChime("wake");
     await initMicAnalyser();
     const transcriptEl = document.getElementById("live-transcript");
 
@@ -750,25 +786,34 @@
       const res = await api("/api/voice/wake/start", { method: "POST" });
       state.wakeActive = Boolean(res.running);
       btn.textContent = state.wakeActive ? 'Disable "Hey Jarvis"' : 'Enable "Hey Jarvis"';
+      speakHudVoice(state.wakeActive ? "Wake listener granted." : "Wake listener declined.", state.wakeActive ? "grant" : "decline");
     } else {
       await api("/api/voice/wake/stop", { method: "POST" });
       state.wakeActive = false;
       btn.textContent = 'Enable "Hey Jarvis"';
+      speakHudVoice("Wake listener declined.", "decline");
     }
   });
 
   document.getElementById("mic-mute-btn").addEventListener("click", async (e) => {
     state.micMuted = !state.micMuted;
     e.currentTarget.textContent = state.micMuted ? "Unmute Mic" : "Mute Mic";
-    await api("/api/settings", { method: "PUT", body: JSON.stringify({ updates: { mic_muted: state.micMuted } }) });
+    speakHudVoice(state.micMuted ? "Microphone declined." : "Microphone granted.", state.micMuted ? "decline" : "grant");
+    if (state.role === "admin") {
+      await api("/api/settings", { method: "PUT", body: JSON.stringify({ updates: { mic_muted: state.micMuted } }) }).catch(() => {});
+    }
     if (state.micMuted && state.wakeActive) {
-      await api("/api/voice/wake/stop", { method: "POST" });
+      await api("/api/voice/wake/stop", { method: "POST" }).catch(() => {});
       state.wakeActive = false;
       document.getElementById("wake-toggle-btn").textContent = 'Enable "Hey Jarvis"';
     }
   });
 
   document.getElementById("interrupt-speech-btn").addEventListener("click", async () => {
+    try {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } catch (_) {}
+    playHudChime("decline");
     await api("/api/voice/stop", { method: "POST" });
   });
 
@@ -1011,6 +1056,7 @@
     if (state.pendingPowerToken) {
       await api("/api/pc/power/confirm", { method: "POST", body: JSON.stringify({ token: state.pendingPowerToken, confirmed: false }) });
     }
+    speakHudVoice("Command declined.", "decline");
     state.pendingPowerToken = null;
     confirmModal.hidden = true;
   });
@@ -1019,6 +1065,7 @@
       const res = await api("/api/pc/power/confirm", { method: "POST", body: JSON.stringify({ token: state.pendingPowerToken, confirmed: true }) });
       pcStatus.textContent = res.message;
     }
+    speakHudVoice("Command granted.", "grant");
     state.pendingPowerToken = null;
     confirmModal.hidden = true;
   });
@@ -1372,6 +1419,7 @@
     const autostart = document.getElementById("set-autostart").checked;
     await api("/api/pc/autostart", { method: "POST", body: JSON.stringify({ enabled: autostart }) });
     document.getElementById("settings-status").textContent = "Settings and Windows Startup preference saved.";
+    speakHudVoice("Settings granted.", "grant");
     loadSettings();
   });
 
@@ -1395,8 +1443,10 @@
       const res = await api("/api/settings/secrets", { method: "POST", body: JSON.stringify(payload) });
       e.target.reset();
       statusEl.textContent = `Saved ${res.updated} backend credential(s). Connected services updated.`;
+      speakHudVoice("Credentials granted.", "grant");
       await loadSettings();
     } catch (err) {
+      speakHudVoice("Credentials declined.", "decline");
       statusEl.textContent = err.message;
     }
   });
@@ -1412,9 +1462,11 @@
           new_password: document.getElementById("new-pass").value
         })
       });
+      speakHudVoice("Password update granted.", "grant");
       statusEl.textContent = res.message;
       e.target.reset();
     } catch (err) {
+      speakHudVoice("Password update declined.", "decline");
       statusEl.textContent = err.message;
     }
   });
@@ -1423,8 +1475,10 @@
     const statusEl = document.getElementById("sec-pass-status");
     try {
       const res = await api("/api/auth/windows-hello", { method: "POST" });
+      speakHudVoice("Authentication granted.", "grant");
       statusEl.textContent = `Verified via ${res.method}.`;
     } catch (err) {
+      speakHudVoice("Authentication declined.", "decline");
       statusEl.textContent = err.message;
     }
   });
@@ -1437,7 +1491,18 @@
       perm_messaging_read: document.getElementById("perm-msg-read").checked
     };
     await api("/api/settings", { method: "PUT", body: JSON.stringify({ updates }) });
+    speakHudVoice("Permissions granted.", "grant");
     document.getElementById("perm-status").textContent = "Security permissions updated.";
+  });
+
+  // Toggle switches announce Granted / Declined when turned ON or OFF
+  ["chat-speak-toggle", "set-tts-enabled", "set-autostart", "perm-windows", "perm-files", "perm-screenshots", "perm-msg-read"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("change", () => {
+        speakHudVoice(el.checked ? "Granted." : "Declined.", el.checked ? "grant" : "decline");
+      });
+    }
   });
 
   async function refreshAllModules() {
